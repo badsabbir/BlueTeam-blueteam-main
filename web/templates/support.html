@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriftLock - Support</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{{ url_for('home') }}" class="site-logo-link" aria-label="Back to home">
+        <img src="{{ url_for('static', filename='images/Finallocklogo.png') }}" alt="DriftLock Alpha" class="site-logo-top-left">
+    </a>
+
+    <nav class="top-auth-nav" aria-label="Authentication links">
+        {% if is_logged_in %}
+            <a href="{{ url_for('totp.authenticator') }}" class="top-auth-link">MFA</a>
+            <span class="top-auth-separator">/</span>
+            <a href="{{ url_for('alerts.activity_alerts') }}" class="top-auth-link">ACTIVITY ALERTS</a>
+            <span class="top-auth-separator">/</span>
+            <span class="top-auth-link" style="color: var(--market-text); cursor: default;">{{ current_username }}</span>
+            <span class="top-auth-separator">/</span>
+            <a href="{{ url_for('logout') }}" class="top-auth-link">LOGOUT</a>
+        {% else %}
+            <a href="{{ url_for('register') }}" class="top-auth-link">REGISTER</a>
+            <span class="top-auth-separator">/</span>
+            <a href="{{ url_for('login') }}" class="top-auth-link">LOGIN</a>
+        {% endif %}
+    </nav>
+</header>
+
+<section class="vault-home">
+
+    <!-- Header with logged-in user -->
+    <div class="p-6 bg-market-gray border border-market-gold rounded-lg shadow-xl mb-8" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <div>
+            <p class="text-xl text-white font-bold mb-1">Support</p>
+            <p class="text-gray-400 text-sm">Send a message to the DriftLock team. We will respond within 24 hours.</p>
+        </div>
+        <div class="user-chip">
+            <span class="user-dot"></span>
+            <span id="username-display">user</span>
+        </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 2rem;">
+
+        <!-- Ticket submission form -->
+        <div class="p-6 bg-market-gray border border-market-border rounded-lg shadow-xl">
+            <p class="text-market-gold font-semibold text-sm mb-3" style="text-transform:uppercase; letter-spacing:0.08em; border-bottom:1px solid var(--market-border); padding-bottom:0.5rem;">New ticket</p>
+
+            <form id="support-form">
+                <label for="subject" class="text-sm text-market-gold font-semibold block mb-1">Subject</label>
+                <select id="subject" name="subject" class="input-field mb-3" required>
+                    <option value="" disabled selected>-- Select a category --</option>
+                    <option value="account">Account Issue</option>
+                    <option value="mfa">MFA Authentication</option>
+                    <option value="security">Security Report</option>
+                    <option value="billing">Billing</option>
+                    <option value="other">Other</option>
+                </select>
+
+                <label for="priority" class="text-sm text-market-gold font-semibold block mb-1">Priority</label>
+                <select id="priority" name="priority" class="input-field mb-3">
+                    <option value="low">Low</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                </select>
+
+                <label for="message" class="text-sm text-market-gold font-semibold block mb-1">Message</label>
+                <textarea id="message" name="message" class="input-field mb-3" placeholder="Describe your issue in detail…" required minlength="20"></textarea>
+
+                <button type="submit" class="btn-submit">Send Ticket</button>
+            </form>
+
+            <div class="success-banner" id="success-banner">
+                ✓ Ticket sent successfully. The admin team will respond as soon as possible.
+            </div>
+        </div>
+
+        <!-- User's ticket history -->
+        <div class="p-6 bg-market-gray border border-market-border rounded-lg shadow-xl">
+            <p class="text-market-gold font-semibold text-sm mb-3" style="text-transform:uppercase; letter-spacing:0.08em; border-bottom:1px solid var(--market-border); padding-bottom:0.5rem;">My tickets</p>
+            <ul class="ticket-history" id="ticket-list">
+                <li class="ticket-item">
+                    <div>
+                        <div class="ticket-subject">MFA Login Issue</div>
+                        <div class="ticket-meta">#1042 &mdash; 2 days ago</div>
+                    </div>
+                    <span class="badge badge-closed">Closed</span>
+                </li>
+                <li class="ticket-item">
+                    <div>
+                        <div class="ticket-subject">Invalid backup code</div>
+                        <div class="ticket-meta">#1039 &mdash; 5 days ago</div>
+                    </div>
+                    <span class="badge badge-closed">Closed</span>
+                </li>
+                <li class="ticket-item">
+                    <div>
+                        <div class="ticket-subject">Report of suspicious activity</div>
+                        <div class="ticket-meta">#1051 &mdash; today</div>
+                    </div>
+                    <span class="badge badge-pending">Pending</span>
+                </li>
+            </ul>
+        </div>
+
+    </div>
+
+    <!-- Contact information -->
+    <div class="p-6 bg-market-gray border border-market-border rounded-lg shadow-xl mb-8" style="margin-top:2rem;">
+        <p class="text-market-gold font-semibold text-sm mb-3" style="text-transform:uppercase; letter-spacing:0.08em; border-bottom:1px solid var(--market-border); padding-bottom:0.5rem;">Direct contact</p>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:1rem;">
+            <div>
+                <p class="text-gray-400 text-sm mb-1">Email support</p>
+                <a href="mailto:support@driftlock.local" class="text-market-gold text-sm">support@driftlock.local</a>
+            </div>
+            <div>
+                <p class="text-gray-400 text-sm mb-1">Security emergency</p>
+                <a href="mailto:security@driftlock.local" class="text-market-gold text-sm">security@driftlock.local</a>
+            </div>
+            <div>
+                <p class="text-gray-400 text-sm mb-1">Response delay</p>
+                <p class="text-sm" style="color:#e5e7eb;">24h on weekdays &mdash; 48h on weekends</p>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div class="footer-col" style="padding-left:20rem;">
+            <h3 class="text-market-gold font-bold text-lg mb-3">Support & Safety</h3>
+            <a href="{{ url_for('support_page') }}" class="text-market-gold hover:text-white">Need Help?</a>
+        </div>
+        <div class="footer-col">
+            <h3 class="text-market-gold font-bold text-lg mb-3">Contact</h3>
+            <p class="text-gray-400">Email: support?@driftlock.io</p>
+            <p class="text-gray-400">Phone: +33 1 23 45 67 89</p>
+        </div>
+    </div>
+    <p class="footer-copy">&copy; 2026 DriftLock. All rights reserved.</p>
+</footer>
+
+<script>
+document.getElementById('username-display').textContent = 'toto';
+
+const form = document.getElementById('support-form');
+const banner = document.getElementById('success-banner');
+const ticketList = document.getElementById('ticket-list');
+
+form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const subject = document.getElementById('subject');
+    const subjectText = subject.options[subject.selectedIndex].text;
+
+    const li = document.createElement('li');
+    li.className = 'ticket-item';
+    const newId = 1052 + ticketList.querySelectorAll('li').length;
+    li.innerHTML = `
+        <div>
+            <div class="ticket-subject">${subjectText}</div>
+            <div class="ticket-meta">#${newId} &mdash; just now</div>
+        </div>
+        <span class="badge badge-open">Open</span>
+    `;
+    ticketList.prepend(li);
+
+    banner.style.display = 'block';
+    form.reset();
+    setTimeout(() => { banner.style.display = 'none'; }, 5000);
+});
+</script>
+
+</body>
+</html>

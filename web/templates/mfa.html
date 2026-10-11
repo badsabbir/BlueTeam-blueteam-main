@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriftLock - My 2FA Account</title>
+    <link rel="stylesheet" href="/static/css/home.css">
+    <style>
+        /* --- Styles specific to the 2FA page, reuses home.css variables --- */
+
+        .mfa-card {
+            max-width: 480px;
+            margin: 0 auto;
+        }
+
+        .mfa-account-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .mfa-account-name {
+            font-size: 1rem;
+            color: var(--market-text);
+        }
+
+        .mfa-account-issuer {
+            color: var(--market-muted);
+            font-size: 0.78rem;
+        }
+
+        /* Cadran / anneau de compte à rebours façon coffre-fort */
+        .mfa-dial-wrap {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            margin: 0 auto 1.75rem;
+        }
+
+        .mfa-dial-svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .mfa-dial-track {
+            fill: none;
+            stroke: var(--market-border);
+            stroke-width: 8;
+        }
+
+        .mfa-dial-progress {
+            fill: none;
+            stroke: var(--market-gold);
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1s linear, stroke 0.3s ease;
+        }
+
+        .mfa-dial-progress.is-urgent {
+            stroke: #ef4444;
+        }
+
+        .mfa-dial-center {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+        }
+
+        .mfa-code {
+            font-size: 2.1rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            color: var(--market-text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mfa-code.is-loading {
+            color: var(--market-muted);
+            font-size: 1rem;
+            letter-spacing: normal;
+        }
+
+        .mfa-seconds {
+            font-size: 0.8rem;
+            color: var(--market-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mfa-actions {
+            display: flex;
+            justify-content: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--market-gold);
+            border: 1px solid var(--market-border);
+            border-radius: 0.5rem;
+            padding: 0.5rem 1rem;
+            font-weight: 700;
+            font-size: 0.8rem;
+            cursor: pointer;
+            font-family: "Liberation Mono", monospace;
+            transition: border-color 0.2s, color 0.2s;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--market-gold);
+        }
+
+        .mfa-copy-feedback {
+            display: block;
+            text-align: center;
+            font-size: 0.78rem;
+            color: #4ade80;
+            min-height: 1.1rem;
+            margin-top: -0.75rem;
+            margin-bottom: 1rem;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .mfa-copy-feedback.is-visible {
+            opacity: 1;
+        }
+
+        .mfa-error-banner {
+            display: none;
+            padding: 0.75rem 1rem;
+            background: #4c1d1d;
+            border: 1px solid #ef4444;
+            border-radius: 0.5rem;
+            color: #f87171;
+            font-size: 0.85rem;
+            margin-bottom: 1.25rem;
+        }
+    </style>
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{{ url_for('home') }}" class="site-logo-link" aria-label="Back to home">
+        <img src="/static/images/Finallocklogo.png" alt="DriftLock Alpha" class="site-logo-top-left">
+    </a>
+
+    <nav class="top-auth-nav" aria-label="Authentication links">
+        <a href="{{ url_for('totp.authenticator') }}" class="top-auth-link">MFA</a>
+        <span class="top-auth-separator">/</span>
+        <a href="{{ url_for('alerts.activity_alerts') }}" class="top-auth-link">ACTIVITY ALERTS</a>
+        <span class="top-auth-separator">/</span>
+        <span class="top-auth-link" style="color: var(--market-text); cursor: default;">{{ current_user.username }}</span>
+        <span class="top-auth-separator">/</span>
+        <a href="{{ url_for('logout') }}" class="top-auth-link">LOGOUT</a>
+    </nav>
+</header>
+
+<section class="vault-home">
+
+    <div class="p-6 bg-market-gray border border-market-gold rounded-lg shadow-xl mfa-card">
+
+        <div class="mfa-account-label">
+            <div>
+                <p class="text-lg text-white font-bold mb-1">My 2FA Account</p>
+                <p class="mfa-account-issuer">DriftLock &mdash; one-time authentication</p>
+            </div>
+        </div>
+
+        <div class="mfa-error-banner" id="mfa-error-banner">
+            Unable to retrieve the code from the server. Retrying&hellip;
+        </div>
+
+        <div class="mfa-dial-wrap">
+            <svg class="mfa-dial-svg" viewBox="0 0 220 220">
+                <circle class="mfa-dial-track" cx="110" cy="110" r="98"></circle>
+                <circle class="mfa-dial-progress" id="mfa-dial-progress" cx="110" cy="110" r="98"></circle>
+            </svg>
+            <div class="mfa-dial-center">
+                <span class="mfa-code is-loading" id="mfa-code">Loading&hellip;</span>
+                <span class="mfa-seconds" id="mfa-seconds">--</span>
+            </div>
+        </div>
+
+        <span class="mfa-copy-feedback" id="mfa-copy-feedback">Code copied</span>
+
+        <div class="mfa-actions">
+            <button type="button" class="btn-secondary" id="mfa-copy-btn">Copy code</button>
+        </div>
+        <button id="show-qr-btn" class="top-auth-link" style="background: transparent; border: 1px solid var(--market-gold); color: var(--market-gold); border-radius: 0.5rem; padding: 0.5rem 0.9rem; font-weight: 700; cursor: pointer; margin-top: 0.75rem;">
+            Add to another device
+        </button>
+    </div>
+    <!-- Modal, hidden by default -->
+    <div id="qr-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:1000; align-items:center; justify-content:center;">
+        <div style="background: var(--market-gray, #1a1d24); border: 1px solid var(--market-gold); border-radius: 0.75rem; padding: 2rem; max-width: 320px; text-align:center;">
+            <h2 class="text-white font-bold mb-3">Scan on another device</h2>
+            <img id="qr-modal-image" alt="MFA QR Code" style="width: 220px; height: 220px; margin: 0 auto;">
+            <p class="text-xs text-gray-400 mt-3">Open your authenticator app and scan this code to add this account on another phone.</p>
+            <button id="close-qr-modal" class="top-auth-link" style="background: var(--market-gold); color: #1a1d24; border: 0; border-radius: 0.5rem; padding: 0.5rem 0.9rem; font-weight: 700; cursor: pointer; margin-top: 1rem;">
+                Close
+            </button>
+        </div>
+    </div>
+</section>
+
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div class="footer-col" style="padding-left:20rem;">
+            <h3 class="text-market-gold font-bold text-lg mb-3">Support & Safety</h3>
+            <a href="{{ url_for('support_page') }}" class="text-market-gold hover:text-white">Need Help?</a>
+        </div>
+        <div class="footer-col">
+            <h3 class="text-market-gold font-bold text-lg mb-3">Contact</h3>
+            <p class="text-gray-400">Email: support?@driftlock.io</p>
+            <p class="text-gray-400">Phone: +33 1 23 45 67 89</p>
+        </div>
+    </div>
+    <p class="footer-copy">&copy; 2026 DriftLock. All rights reserved.</p>
+</footer>
+
+<script>
+(function () {
+    const PERIOD = 30; // cycle duration in seconds, must match the backend
+
+    const codeEl = document.getElementById('mfa-code');
+    const secondsEl = document.getElementById('mfa-seconds');
+    const progressEl = document.getElementById('mfa-dial-progress');
+    const errorBanner = document.getElementById('mfa-error-banner');
+    const copyBtn = document.getElementById('mfa-copy-btn');
+    const copyFeedback = document.getElementById('mfa-copy-feedback');
+
+    const radius = 98;
+    const circumference = 2 * Math.PI * radius;
+    progressEl.style.strokeDasharray = circumference;
+
+    let currentCode = null;
+    let secondsRemaining = PERIOD;
+    let tickInterval = null;
+
+    function setDial(remaining) {
+        const fraction = Math.max(0, Math.min(1, remaining / PERIOD));
+        const offset = circumference * (1 - fraction);
+        progressEl.style.strokeDashoffset = offset;
+        progressEl.classList.toggle('is-urgent', remaining <= 5);
+        secondsEl.textContent = remaining + 's';
+    }
+
+    function renderCode(code) {
+        currentCode = code;
+        codeEl.textContent = code.match(/.{1,3}/g).join(' ');
+        codeEl.classList.remove('is-loading');
+    }
+
+    /*
+     * Expected backend endpoint:
+     * GET /api/mfa/current-code
+     * Expected JSON response:
+     * {
+     *   "code": "123456",          // the current TOTP code, in plain text
+     *   "time_remaining": 17       // seconds remaining before the next code (0-30)
+     * }
+     *
+     * The frontend always resynchronizes its local countdown
+     * to the "time_remaining" received from the server, to avoid any clock
+     * drift between client and server.
+     */
+    async function fetchCode() {
+        try {
+            const res = await fetch('{{ url_for("totp.current_code") }}', {
+                credentials: 'same-origin'
+            });
+
+            if (!res.ok) {
+                throw new Error('Invalid server response: ' + res.status);
+            }
+
+            const data = await res.json();
+            renderCode(data.code);
+            secondsRemaining = data.time_remaining;
+            setDial(secondsRemaining);
+            errorBanner.style.display = 'none';
+        } catch (err) {
+            console.error('Error retrieving 2FA code:', err);
+            errorBanner.style.display = 'block';
+        }
+    }
+
+    function tick() {
+        secondsRemaining -= 1;
+
+        if (secondsRemaining <= 0) {
+            fetchCode();
+            return;
+        }
+
+        setDial(secondsRemaining);
+    }
+
+    function fallbackCopy(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+            const successful = document.execCommand('copy');
+            document.body.removeChild(textarea);
+            return successful;
+        } catch (err) {
+            document.body.removeChild(textarea);
+            return false;
+        }
+    }
+
+    copyBtn.addEventListener('click', async () => {
+        if (!currentCode) return;
+
+        let copied = false;
+        if (navigator.clipboard && window.isSecureContext) {
+            try {
+                await navigator.clipboard.writeText(currentCode);
+                copied = true;
+            } catch (err) {
+                console.error('Clipboard API failed, falling back:', err);
+            }
+        }
+
+        if (!copied) {
+            copied = fallbackCopy(currentCode);
+        }
+
+        if (copied) {
+            copyFeedback.textContent = 'Code copied';
+            copyFeedback.classList.add('is-visible');
+            setTimeout(() => copyFeedback.classList.remove('is-visible'), 1500);
+        } else {
+            copyFeedback.textContent = 'Copy failed';
+            copyFeedback.classList.add('is-visible');
+            setTimeout(() => copyFeedback.classList.remove('is-visible'), 1500);
+            console.error('Unable to copy the code.');
+        }
+    });
+
+    fetchCode();
+    tickInterval = setInterval(tick, 1000);
+
+    window.addEventListener('beforeunload', () => clearInterval(tickInterval));
+    
+    const showQrBtn = document.getElementById('show-qr-btn');
+    const qrModal = document.getElementById('qr-modal');
+    const qrModalImage = document.getElementById('qr-modal-image');
+    const closeQrModal = document.getElementById('close-qr-modal');
+
+    showQrBtn.addEventListener('click', async () => {
+        try {
+            const response = await fetch('/api/mfa-qr');
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.error || 'Could not load QR code.');
+                return;
+            }
+
+            qrModalImage.src = 'data:image/png;base64,' + data.qr_code;
+            qrModal.style.display = 'flex';
+        } catch (error) {
+            alert('Network error, please try again.');
+        }
+    });
+
+    closeQrModal.addEventListener('click', () => {
+        qrModal.style.display = 'none';
+    });
+
+    // Close modal when clicking outside the box
+    qrModal.addEventListener('click', (event) => {
+        if (event.target === qrModal) {
+            qrModal.style.display = 'none';
+        }
+    });
+})();
+</script>
+
+</body>
+</html>
